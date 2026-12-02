@@ -240,6 +240,54 @@ Java_com_cloudylynx_minecraftallinone_NativeMc_isSlimeChunk(
 }
 
 /* ══════════════════════════════════════════════
+ *  genHeights(x, z, w, h) -> float[w*h]
+ *  生成地表高度（方块单位），用于 3D 地形
+ *
+ *  来源：cubiomes 的 mapApproxHeight()
+ *    - MC 1.18+  : 用 BiomeNoise 的 NP_DEPTH
+ *    - MC B1.8~1.17 : 用 SurfaceNoise
+ *    - MC <=B1.7 : 用 SurfaceNoiseBeta
+ *    - 下界      : 返回常量 127
+ *    - 末地      : 用 mapEndSurfaceHeight
+ *
+ *  返回 NULL 表示失败（或该维度无高度概念）
+ * ══════════════════════════════════════════════ */
+JNIEXPORT jfloatArray JNICALL
+Java_com_cloudylynx_minecraftallinone_NativeMc_genHeights(
+        JNIEnv *env, jclass clazz, jint x, jint z, jint w, jint h) {
+
+    if (!g_ready || w <= 0 || h <= 0 || w > 1024 || h > 1024) return NULL;
+
+    const size_t n = (size_t) w * (size_t) h;
+    float *heights = (float *) malloc(sizeof(float) * n);
+    if (!heights) return NULL;
+    memset(heights, 0, sizeof(float) * n);
+
+    /* SurfaceNoise 很大（几十个 PerlinNoise），放堆上 */
+    SurfaceNoise *sn = NULL;
+    if (g_gen.mc >= MC_B1_8 && g_gen.mc < MC_1_18) {
+        sn = (SurfaceNoise *) malloc(sizeof(SurfaceNoise));
+        if (sn) {
+            initSurfaceNoise(sn, g_gen.dim, g_gen.seed);
+        }
+    }
+
+    int err = mapApproxHeight(heights, NULL, &g_gen, sn, x, z, w, h);
+
+    if (sn) free(sn);
+
+    if (err != 0) {
+        /* 非 0 表示该维度/版本不支持（如下界返回 127） */
+        for (size_t i = 0; i < n; i++) heights[i] = (float) err;
+    }
+
+    jfloatArray out = (*env)->NewFloatArray(env, (jsize) n);
+    if (out) (*env)->SetFloatArrayRegion(env, out, 0, (jsize) n, heights);
+    free(heights);
+    return out;
+}
+
+/* ══════════════════════════════════════════════
  *  genSlimeChunks(cx0, cz0, w, h) -> byte[w*h]
  *  批量算史莱姆区块（1=是，0=否）
  *  cx0/cz0 是起始 chunk 坐标，w/h 是 chunk 数量

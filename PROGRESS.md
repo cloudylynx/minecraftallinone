@@ -51,9 +51,22 @@ x86_64        1.2 MB
 
 ```
 □ 深浅色主题切换（现在固定深色）
-□ 3D 地形（最难，最后做）
 □ iOS 支持（Flutter 结构，理论可行）
 ```
+
+## ✅ v1.2 新增（2026-12-03）
+
+```
+✓ 3D 地形视图        等轴测投影，48×48 格，用手指拖动旋转、双指缩放
+✓ 高度夸张滑块       0.3× ~ 3.0× 可调
+✓ 2D/3D 切换         右上角图标一键切换
+```
+
+**3D 实现说明**：
+- 用 cubiomes 的 `mapApproxHeight()` 拿真实地表高度
+- 自己实现等轴测投影（不引 3D 引擎，包体积不变）
+- 每格画顶面 + 侧面，按深度排序绘制
+- 性能：48×48 = 2304 格，一次渲染约 30~80ms
 
 ## ✅ v1.1 新增（2026-12-03）
 
@@ -85,6 +98,8 @@ x86_64        1.2 MB
 | 图例不显示 | `updateLegend` 没 notifyListeners | 加通知 + 图例监听 state |
 | 地图盖住种子栏 | CustomPaint 默认不裁剪 | 用 `ClipRect` 包住 |
 | `Icons.tower` / `Icons.portal` 不存在 | compile error | 换 `Icons.visibility` / `door_front_door` |
+| 3D 视图黑屏 | `Cannot get size during build` | initState 里读 context.size 太早，改 postFrameCallback |
+| 3D 格子有锯齿缝隙 | 抗锯齿导致相邻边不重合 | 顶面外扩 0.02 格 + 去掉 stroke 边框 |
 
 ---
 

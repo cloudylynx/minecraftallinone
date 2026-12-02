@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/structures.dart';
 import '../../state/app_state.dart';
 import '../widgets/biome_map.dart';
+import '../widgets/terrain_3d_view.dart';
 import '../widgets/coord_bar.dart';
 import '../widgets/biome_legend.dart';
 
@@ -17,6 +18,8 @@ class _MapPageState extends State<MapPage> {
   final _st = AppState.I;
   final _seedCtrl = TextEditingController(text: '0');
   final _mapKey = GlobalKey<BiomeMapState>();
+  final _t3dKey = GlobalKey<Terrain3DViewState>();
+  bool _is3D = false;
 
   @override
   void initState() {
@@ -68,6 +71,13 @@ class _MapPageState extends State<MapPage> {
         title: const Text('种子地图'),
         actions: [
           IconButton(
+            tooltip: _is3D ? '切换 2D 地图' : '切换 3D 地形',
+            icon: Icon(_is3D ? Icons.map_rounded : Icons.view_in_ar_rounded),
+            onPressed: _st.ready
+                ? () => setState(() => _is3D = !_is3D)
+                : null,
+          ),
+          IconButton(
             tooltip: '保存截图',
             icon: const Icon(Icons.download_rounded),
             onPressed: _st.ready ? _saveScreenshot : null,
@@ -86,7 +96,7 @@ class _MapPageState extends State<MapPage> {
             _seedBar(),
           Expanded(
             child: _st.ready
-                ? BiomeMap(key: _mapKey)
+                ? (_is3D ? Terrain3DView(key: _t3dKey) : BiomeMap(key: _mapKey))
                 : Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

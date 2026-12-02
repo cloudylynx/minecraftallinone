@@ -42,6 +42,26 @@ class NativeMc {
       -1;
 
 
+
+  /// 生成地表高度（方块单位），用于 3D 地形
+  ///
+  /// 返回 w*h 的 Float32List，索引 `z * w + x`
+  static Future<Float32List?> genHeights({
+    required int x,
+    required int z,
+    required int w,
+    required int h,
+  }) async {
+    final r = await _ch.invokeMethod<List<double>>('genHeights', {
+      'x': x,
+      'z': z,
+      'w': w,
+      'h': h,
+    });
+    if (r == null) return null;
+    return Float32List.fromList(r);
+  }
+
   /// 批量找结构（一次 JNI 调用完成整个区域扫描）
   ///
   /// 返回 [[x1,z1], [x2,z2], ...]，按距离中心由近到远

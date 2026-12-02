@@ -40,6 +40,7 @@ object NativeMc {
     // ── 史莱姆 ──
     external fun isSlimeChunk(cx: Int, cz: Int): Boolean
     external fun genSlimeChunks(cx0: Int, cz0: Int, w: Int, h: Int): ByteArray?
+    external fun genHeights(x: Int, z: Int, w: Int, h: Int): FloatArray?
 
     // ── 版本 ──
     external fun versionCount(): Int

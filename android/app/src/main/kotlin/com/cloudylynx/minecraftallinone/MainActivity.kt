@@ -63,6 +63,7 @@ class MainActivity : FlutterActivity() {
             "genSlimeChunks" -> NativeMc.genSlimeChunks(
                 i("cx0"), i("cz0"), i("w"), i("h")
             )
+            "genHeights" -> NativeMc.genHeights(i("x"), i("z"), i("w"), i("h"))
             else -> throw IllegalArgumentException("unknown method: $m")
         }
     }
