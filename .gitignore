@@ -1,0 +1,28 @@
+# ── Flutter / Dart ──
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+
+# ── Android ──
+android/.gradle/
+android/local.properties
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.jks
+*.keystore
+
+# ── native 编译产物（用 native/build.sh 重新生成）──
+android/app/src/main/jniLibs/*/libmcjni.so
+
+# ── 系统 ──
+.DS_Store
+*.swp
+*~
