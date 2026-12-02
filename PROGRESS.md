@@ -1,76 +1,103 @@
 # MinecraftAllInOne 开发进度
 
 **最后更新**：2026-12-03 00:00
+**状态**：已开源 → https://github.com/cloudylynx/minecraftallinone
 
 ---
 
-## ✅ 已跑通（在 Android 14 虚拟机实测）
+## ✅ 已完成（Android 14 虚拟机实测）
+
+### 核心能力
 
 ```
-✓ cubiomes 交叉编译（arm64-v8a / armeabi-v7a / x86_64 三个 ABI）
-✓ JNI 桥 244 行，封装 11 个函数
-✓ Flutter ← MethodChannel → Kotlin → JNI → cubiomes 全链路
-✓ 群系查询 getBiomeAt
-✓ 批量生成 genBiomes（32×32 一次约 5ms）
-✓ 群系名称/颜色映射
-✓ 结构查找 getStructurePos
-✓ 史莱姆区块 isSlimeChunk
-✓ 版本列表 21 个（1.7 ~ 1.21.6 + 26.20~26.60）
-✓ 2D 群系地图渲染（CustomPainter + ui.Image）
-✓ 拖动/缩放
-✓ MD3 界面
+✓ 2D 生物群系地图渲染（CustomPainter + ui.Image）
+✓ 拖动 / 缩放
+✓ 31 种结构查找，批量 JNI，±10 region 约 55ms
+✓ 结构标记绘制到地图
+✓ 史莱姆区块叠加（半透明绿）
+✓ 21 个游戏版本（1.7 ~ 1.21.6 + 26.20~26.60）
+✓ 主世界 / 下界 / 末地
+✓ Material 3 深色主题
 ```
 
-**实测截图**：种子 0 的地图正常显示森林/平原/河流/沙漠。
+### 技术栈
+
+```
+Flutter (Dart)      UI + 渲染
+Kotlin              MethodChannel 桥
+C / JNI             mc_jni.c 244 行，11 个函数
+cubiomes            地形算法（MIT，18,192 行）
+```
+
+### 三个 ABI
+
+```
+arm64-v8a     1.1 MB
+armeabi-v7a   1.1 MB
+x86_64        1.2 MB
+```
+
+### 构建验证
+
+```
+✓ native/build.sh 自动找 NDK，三 ABI 全过
+✓ flutter build apk --release → 52.8 MB
+✓ release 包实机运行正常
+```
 
 ---
 
 ## 📋 待做
 
 ```
-□ 结构图标绘制（找到的结构画在地图上）
-□ 史莱姆区块叠加显示
+□ 结构专属图标（现在是红色圆点）
 □ 坐标显示 + 跳转
 □ 生物群系图例
 □ 保存/分享截图
-□ 深色/浅色主题切换
+□ 深浅色主题切换（现在固定深色）
 □ 3D 地形（最难，最后做）
+□ iOS 支持（Flutter 结构，理论可行）
 ```
 
 ---
 
-## 🔧 踩过的坑
+## 🔧 踩过的坑（给别人省时间）
 
 | 坑 | 现象 | 解法 |
 |---|---|---|
-| `genBiomes` 返回 null | 批量生成失败 | 返回值是**成功=0，失败=非零**，我一开始写反了 |
-| `MC_1_21_5` 未定义 | 编译错误 | 实际枚举名是 `MC_1_21_50` |
-| `MC_1_15` 不存在 | 编译错误 | 1.15 没有地形变化，cubiomes 跳过 |
+| `genBiomes` 返回 null | 批量生成失败 | 返回值是**成功=0，失败=非零** |
+| `MC_1_21_5` 未定义 | 编译错误 | 实际枚举名 `MC_1_21_50` |
+| `MC_1_15` 不存在 | 编译错误 | 1.15 无地形变化，cubiomes 跳过 |
 | `validPos()` 不存在 | 编译错误 | 用 `isViableStructurePos()` |
 | `biome2str` 找不到 | 编译错误 | 在 `util.h` 不在 `biomes.h` |
-| GestureDetector 报错 | 界面变红屏 | `onPanUpdate` + `onScaleUpdate` 不能共存 |
-| `_boot` 不调 applySeed | 卡在「正在初始化」 | 加载版本后必须应用一次种子 |
+| GestureDetector 红屏 | `onPanUpdate` + `onScaleUpdate` 冲突 | scale 是 pan 超集，只用 scale |
+| 卡在「正在初始化」 | `_boot` 只加载版本没应用种子 | 补 `applySeed()` |
 | `biomenoise.c` 缺 `limits.h` | 主机编译失败 | 补 `#include <limits.h>` |
+| NDK 24 编译失败 | `label followed by declaration` | 用 NDK 26+ 或加 `-std=gnu11 -Wno-c23-extensions` |
+| 史莱姆区块竖条纹 | chunk ↔ scale 换算错 | scale=4 时 1 chunk = 4 scale 单位 |
+| 图层开关不生效 | 只 setState 没通知地图 | 加 `notifyListeners()` |
 
 ---
 
 ## 📐 关键数据
 
 ```
-cubiomes 源码      18,192 行（.c）
+cubiomes 源码      18,192 行
 JNI 桥             244 行
-libmcjni.so        arm64 1.1M / x86_64 1.2M / arm 1.1M
-Dart 代码          约 700 行（4 个文件）
-版本支持           21 个（1.7 ~ 26.60）
-结构类型           31 种实际可用
+Dart 代码          约 900 行（5 个文件）
+Kotlin 代码        约 200 行（2 个文件）
+版本支持           21 个
+结构类型           31 种
 群系数量           53+ 种
+release APK        52.8 MB
 ```
 
 ---
 
-## 🎯 下一步
+## 🎯 下一步优先级
 
-1. 结构图标绘制
-2. 史莱姆区块叠加
-3. 推 GitHub
+1. **结构专属图标** —— 用户体验提升最大
+2. **坐标显示 + 跳转** —— 基本可用性
+3. **群系图例** —— 看懂地图必须
+4. 3D 地形 —— 工作量最大
 
