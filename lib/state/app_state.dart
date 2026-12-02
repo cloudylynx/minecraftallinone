@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../core/native_mc.dart';
+import '../core/biome_names_zh.dart';
 
 /// 全局状态（简单实现，不引状态管理库）
 class AppState extends ChangeNotifier {
@@ -83,8 +84,9 @@ class AppState extends ChangeNotifier {
     final n = _nameCache[biomeId];
     if (n != null) return n;
     final v = await NativeMc.biomeName(biomeId);
-    _nameCache[biomeId] = v;
-    return v;
+    final zh = biomeZh(v);
+    _nameCache[biomeId] = zh;
+    return zh;
   }
 
 
@@ -150,6 +152,36 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+
+  // ── 视野（供坐标显示 / 跳转）──
+  /// 视野中心的方块坐标
+  double viewCenterX = 0;
+  double viewCenterZ = 0;
+
+  /// 每格的像素数
+  double viewZoom = 4;
+
+  /// 跳转到指定方块坐标
+  void jumpTo(double blockX, double blockZ, {double? zoom}) {
+    viewCenterX = blockX;
+    viewCenterZ = blockZ;
+    if (zoom != null) viewZoom = zoom.clamp(1.0, 32.0);
+    notifyListeners();
+  }
+
+  /// 群系图例：当前地图上出现过的群系
+  final Map<int, int> legendCounts = {};
+
+  void updateLegend(Iterable<int> ids) {
+    legendCounts.clear();
+    for (final id in ids) {
+      if (id < 0) continue;
+      legendCounts[id] = (legendCounts[id] ?? 0) + 1;
+    }
+    // ★ 触发通知，否则图例不刷新
+    notifyListeners();
+  }
+
   int colorOfSync(int biomeId) => _colorCache[biomeId] ?? 0xFF888888;
   String nameOfSync(int biomeId) => _nameCache[biomeId] ?? '...';
 
@@ -160,7 +192,7 @@ class AppState extends ChangeNotifier {
         _colorCache[id] = await NativeMc.biomeColor(id);
       }
       if (!_nameCache.containsKey(id)) {
-        _nameCache[id] = await NativeMc.biomeName(id);
+        _nameCache[id] = biomeZh(await NativeMc.biomeName(id));
       }
     }
     notifyListeners();

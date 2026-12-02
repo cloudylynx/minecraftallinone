@@ -50,13 +50,19 @@ x86_64        1.2 MB
 ## 📋 待做
 
 ```
-□ 结构专属图标（现在是红色圆点）
-□ 坐标显示 + 跳转
-□ 生物群系图例
-□ 保存/分享截图
 □ 深浅色主题切换（现在固定深色）
 □ 3D 地形（最难，最后做）
 □ iOS 支持（Flutter 结构，理论可行）
+```
+
+## ✅ v1.1 新增（2026-12-03）
+
+```
+✓ 结构专属图标      31 种结构各用 Material Icon，不再是红圆点
+✓ 坐标显示 + 跳转    底部坐标条，点击弹跳转对话框
+✓ 生物群系图例      可折叠，显示当前地图上的群系及颜色
+✓ 保存截图          导出 PNG 到外部存储，文件名含种子和时间
+✓ 群系名中文化      64 条映射（森林/平原/白桦森林/河流/热带草原...）
 ```
 
 ---
@@ -76,6 +82,9 @@ x86_64        1.2 MB
 | NDK 24 编译失败 | `label followed by declaration` | 用 NDK 26+ 或加 `-std=gnu11 -Wno-c23-extensions` |
 | 史莱姆区块竖条纹 | chunk ↔ scale 换算错 | scale=4 时 1 chunk = 4 scale 单位 |
 | 图层开关不生效 | 只 setState 没通知地图 | 加 `notifyListeners()` |
+| 图例不显示 | `updateLegend` 没 notifyListeners | 加通知 + 图例监听 state |
+| 地图盖住种子栏 | CustomPaint 默认不裁剪 | 用 `ClipRect` 包住 |
+| `Icons.tower` / `Icons.portal` 不存在 | compile error | 换 `Icons.visibility` / `door_front_door` |
 
 ---
 

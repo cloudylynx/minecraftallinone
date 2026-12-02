@@ -1,7 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../core/structures.dart';
 import '../../state/app_state.dart';
 import '../widgets/biome_map.dart';
+import '../widgets/coord_bar.dart';
+import '../widgets/biome_legend.dart';
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -64,15 +68,22 @@ class _MapPageState extends State<MapPage> {
         title: const Text('种子地图'),
         actions: [
           IconButton(
+            tooltip: '保存截图',
+            icon: const Icon(Icons.download_rounded),
+            onPressed: _st.ready ? _saveScreenshot : null,
+          ),
+          IconButton(
             tooltip: '设置',
             icon: const Icon(Icons.tune_rounded),
             onPressed: _openSettings,
           ),
         ],
       ),
-      body: Column(
-        children: [
-          _seedBar(),
+      body: SafeArea(
+        top: false,   // AppBar 已处理顶部
+        child: Column(
+          children: [
+            _seedBar(),
           Expanded(
             child: _st.ready
                 ? BiomeMap(key: _mapKey)
@@ -89,8 +100,11 @@ class _MapPageState extends State<MapPage> {
                       ],
                     ),
                   ),
-          ),
-        ],
+            ),
+            if (_st.ready) const BiomeLegend(),
+            if (_st.ready) const CoordBar(),
+          ],
+        ),
       ),
       floatingActionButton: _st.ready
           ? FloatingActionButton(
@@ -104,7 +118,9 @@ class _MapPageState extends State<MapPage> {
 
   Widget _seedBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      // ★ 固定最小高度，避免被 Column 压扁
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Row(
         children: [
@@ -130,6 +146,38 @@ class _MapPageState extends State<MapPage> {
         ],
       ),
     );
+  }
+
+
+  Future<void> _saveScreenshot() async {
+    final mapState = _mapKey.currentState;
+    if (mapState == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('正在生成截图…'), duration: Duration(seconds: 1)),
+    );
+
+    final png = await mapState.capturePng();
+    if (png == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('截图失败')));
+      return;
+    }
+
+    try {
+      final dir = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
+      final ts = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-').substring(0, 19);
+      final f = File('${dir.path}/seed_${_st.seed}_$ts.png');
+      await f.writeAsBytes(png);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('已保存到 ${f.path}'),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('保存失败: $e')));
+    }
   }
 
   void _openSettings() {

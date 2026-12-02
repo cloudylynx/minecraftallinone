@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../core/native_mc.dart';
+import '../../core/structures.dart';
 import '../../state/app_state.dart';
 
 /// 群系地图
@@ -32,6 +33,8 @@ class BiomeMapState extends State<BiomeMap> {
   double _zoom = 4;
 
   Int32List? _buf;
+  // 外部跳转标记（触发一次重定位）
+  double? _lastJumpX, _lastJumpZ;
   Uint8List? _slime;   // 史莱姆区块（chunk 粒度）
   int _slimeW = 0, _slimeH = 0;
   int _slimeOX = 0, _slimeOZ = 0;
@@ -54,7 +57,17 @@ class BiomeMapState extends State<BiomeMap> {
   }
 
   void _onStateChange() {
-    if (_st.ready) _reload();
+    if (!_st.ready) return;
+    // ★ 外部跳转：视野中心变了就重定位
+    if (_st.viewCenterX != _lastJumpX || _st.viewCenterZ != _lastJumpZ) {
+      _lastJumpX = _st.viewCenterX;
+      _lastJumpZ = _st.viewCenterZ;
+      _cx = _st.viewCenterX / _st.scale;
+      _cz = _st.viewCenterZ / _st.scale;
+      _zoom = _st.viewZoom;
+      setState(() {});
+    }
+    _reload();
   }
 
   Future<void> _reload() async {
@@ -81,6 +94,9 @@ class BiomeMapState extends State<BiomeMap> {
 
       // 预热颜色
       await _st.warmUp(data.toSet());
+
+      // ★ 更新图例
+      _st.updateLegend(data);
 
       // 生成图片
       final img = await _makeImage(data, cols, rows);
@@ -137,6 +153,45 @@ class BiomeMapState extends State<BiomeMap> {
     return completer.future;
   }
 
+
+  /// 把当前视图导出成 PNG（不含 UI，只要地图）
+  ///
+  /// 用于保存/分享
+  Future<Uint8List?> capturePng() async {
+    final img = _cachedImage;
+    if (img == null) return null;
+
+    // 新建一张同尺寸的图，画上群系 + 结构标记
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final size = context.size;
+    if (size == null) return null;
+
+    _MapPainter(
+      image: img,
+      bufOX: _bufOX,
+      bufOZ: _bufOZ,
+      zoom: _zoom,
+      cx: _cx,
+      cz: _cz,
+      marks: _st.structureMarks,
+      scale: _st.scale,
+      showStructures: _st.showStructures,
+      slime: _slime,
+      slimeW: _slimeW,
+      slimeH: _slimeH,
+      slimeOX: _slimeOX,
+      slimeOZ: _slimeOZ,
+    ).paint(canvas, size);
+
+    final picture = recorder.endRecording();
+    final out = await picture.toImage(size.width.round(), size.height.round());
+    final data = await out.toByteData(format: ui.ImageByteFormat.png);
+    out.dispose();
+    picture.dispose();
+    return data?.buffer.asUint8List();
+  }
+
   void _onScale(ScaleUpdateDetails d) {
     final oldZoom = _zoom;
 
@@ -149,6 +204,11 @@ class BiomeMapState extends State<BiomeMap> {
       _cx -= d.focalPointDelta.dx / _zoom;
       _cz -= d.focalPointDelta.dy / _zoom;
     });
+
+    // ★ 同步视野到全局状态（坐标显示用）
+    _st.viewCenterX = _cx * _st.scale;
+    _st.viewCenterZ = _cz * _st.scale;
+    _st.viewZoom = _zoom;
 
     // 缩放幅度大才重算瓦片，拖动时用现有瓦片平移
     if ((_zoom - oldZoom).abs() > 0.5) {
@@ -169,7 +229,9 @@ class BiomeMapState extends State<BiomeMap> {
           if (_buf == null && _st.ready) {
             WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
           }
-          return CustomPaint(
+          // ★ ClipRect: CustomPaint 默认不裁剪，会画到父容器外
+          return ClipRect(
+            child: CustomPaint(
             size: Size(cons.maxWidth, cons.maxHeight),
             painter: _MapPainter(
               image: _cachedImage,
@@ -187,6 +249,7 @@ class BiomeMapState extends State<BiomeMap> {
               slimeOX: _slimeOX,
               slimeOZ: _slimeOZ,
             ),
+          ),
           );
         },
       ),
@@ -325,14 +388,34 @@ class _MapPainter extends CustomPainter {
         if (px < -40 || px > size.width + 40) continue;
         if (py < -40 || py > size.height + 40) continue;
 
-        canvas.drawCircle(Offset(px, py), 5, paint);
-        canvas.drawCircle(Offset(px, py), 8, ring);
+        // ★ 用结构专属图标（Material Icons），退化时画圆点
+        final icon = McStructure.byId(m.type)?.icon;
+        if (icon != null) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: String.fromCharCode(icon.codePoint),
+              style: TextStyle(
+                fontSize: 18,
+                fontFamily: icon.fontFamily,
+                package: icon.fontPackage,
+                color: const Color(0xFFFFD740),
+                shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          tp.paint(canvas, Offset(px - tp.width / 2, py - tp.height / 2));
+        } else {
+          canvas.drawCircle(Offset(px, py), 5, paint);
+          canvas.drawCircle(Offset(px, py), 8, ring);
+        }
 
-        final tp = TextPainter(
+        // 标签
+        final label = TextPainter(
           text: TextSpan(text: m.zhName, style: tpStyle),
           textDirection: TextDirection.ltr,
         )..layout(maxWidth: 90);
-        tp.paint(canvas, Offset(px + 10, py - 6));
+        label.paint(canvas, Offset(px + 11, py - 6));
       }
     }
   }
